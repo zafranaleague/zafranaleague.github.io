@@ -687,8 +687,8 @@ edit(id){
   /* a saved name that is no longer in the squad list stays selectable, so no old result is lost */
   const po=(t,p,pre='',on=true)=>{const l=squad(t).map(x=>x.n);if(on&&p&&!l.some(n=>key(n)===key(p)))l.push(p);return l.map(n=>`<option value="${esc(pre+n)}" ${on&&p&&key(n)===key(p)?'selected':''}>${esc(n)}</option>`).join('')};
   const pick=(k,i,x)=>{const t=tid(x.og?(x.s==='a'?'b':'a'):x.s),a=`id="${k}${i}p" data-k="${k}" data-i="${i}" data-f="p"`;
-    return squad(t).length?`<select ${a}><option value="">Choose player</option>${po(t,x.p)}</select>`:`<input ${a} maxlength="50" autocomplete="off" value="${esc(x.p)}">`};
-  const rows=(k,s)=>d[k].map((x,i)=>x.s!==s?'':`<div class="pr"><label>Player${pick(k,i,x)}</label><label>${k==='scorers'?'Goals':'Assists'}<input id="${k}${i}n" data-k="${k}" data-i="${i}" data-f="n" type="number" inputmode="numeric" min="1" max="99" value="${esc(x.n)}"></label><button type="button" data-do="del" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(x.p||'player')}">\u00d7</button>${k==='scorers'?`<label class="og"><input type="checkbox" id="${k}${i}og" data-k="${k}" data-i="${i}" data-f="og" ${x.og?'checked':''}>Own goal by an opponent</label>`:''}</div>`).join('');
+    return squad(t).length?`<select ${a}><option value="">Choose ${esc(short(team(t).name))} player</option>${po(t,x.p)}</select>`:`<input ${a} maxlength="50" autocomplete="off" value="${esc(x.p)}">`};
+  const rows=(k,s)=>d[k].map((x,i)=>x.s!==s?'':`<div class="pr"><label>Player${pick(k,i,x)}</label><label>${k==='scorers'?'Goals':'Assists'}<input id="${k}${i}n" data-k="${k}" data-i="${i}" data-f="n" type="number" inputmode="numeric" min="1" max="99" value="${esc(x.n)}"></label><button type="button" data-do="del" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(x.p||'player')}">\u00d7</button>${k==='scorers'?`<label class="og"><input type="checkbox" id="${k}${i}og" data-k="${k}" data-i="${i}" data-f="og" ${x.og?'checked':''}>Own goal by a ${esc(nm(s==='a'?'b':'a'))} player</label>`:''}</div>`).join('');
   const cardRows=s=>d.cards.map((x,i)=>x.s!==s?'':`<div class="pr cdr"><label>Player${pick('cards',i,x)}</label><label>Card<select id="cards${i}c" data-k="cards" data-i="${i}" data-f="c"><option value="y" ${x.c==='y'?'selected':''}>Yellow</option><option value="r" ${x.c==='r'?'selected':''}>Red</option></select></label><button type="button" data-do="del" data-k="cards" data-i="${i}" aria-label="Remove ${esc(x.p||'player')}">\u00d7</button></div>`).join('');
   const list=(k,s,add)=>`<div><p style="font-weight:700;margin-bottom:8px">${esc(nm(s))}</p>${k==='cards'?cardRows(s):rows(k,s)}<button type="button" data-do="add" data-k="${k}" data-s="${s}">${add}</button></div>`;
   const n=(f,l)=>`<label>${l}<input id="f${f}" data-f="${f}" type="number" inputmode="numeric" min="0" max="99" value="${d[f]??''}"></label>`;
@@ -787,14 +787,16 @@ document.addEventListener('click',e=>{
   if(w==='clear'){confirming='';Object.assign(draft,blank(draft),{date:'',notes:''},draft.id==='final'?{pa:null,pb:null,a:'',b:''}:{});err=''}
   draw();
 });
-document.addEventListener('input',e=>{
-  const t=e.target,x=t.dataset;if(!draft||!t.closest('#mf'))return;
+const onEdit=e=>{
+  const t=e.target,x=t.dataset;if(!draft||!t.isConnected||!t.closest('#mf'))return;
+  if(e.type==='change'&&(t.type!=='checkbox'||!!(x.k?draft[x.k][+x.i][x.f]:draft[x.f])===t.checked))return;  /* already handled */
   const v=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?null:Number(t.value)):t.value;
   if(x.k)draft[x.k][+x.i][x.f]=v;else if(x.m)draft.mom=v?{p:v.slice(2),s:v[0]}:{p:'',s:'a'};else if(x.f)draft[x.f]=v;
   if(x.f==='og')draft[x.k][+x.i].p='';  /* an own goal is by the other team, so the list changes */
   if(!x.k&&(x.f==='a'||x.f==='b')){for(const k of['scorers','assists','cards'])for(const y of draft[k])if((y.og?(y.s==='a'?'b':'a'):y.s)===x.f)y.p='';if(draft.mom.s===x.f)draft.mom.p=''}
   if(x.f==='og'||x.f==='done'||x.f==='a'||x.f==='b'){draw();$('#'+t.id)?.focus()}
-});
+};
+document.addEventListener('input',onEdit);document.addEventListener('change',onEdit);
 document.addEventListener('submit',e=>{
   e.preventDefault();if(busy)return;
   if(e.target.id==='mf')return saveMatch();
